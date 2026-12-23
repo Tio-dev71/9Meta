@@ -17,6 +17,7 @@ const overlayIds = [
   'crm-overlay',
   'campaign-overlay',
   'ai-overlay',
+  'mcp-overlay',
   'quick-replies-overlay',
   'modal-overlay',
   'update-overlay',
@@ -155,6 +156,10 @@ const TOOL_ACTION_HANDLERS = {
   workspaces: () => { renderWorkspaces(); openOverlay('workspace-overlay'); },
   crm: () => { renderCRMCurrentChat(); openOverlay('crm-overlay'); },
   campaigns: () => { renderCampaigns(); openOverlay('campaign-overlay'); },
+  mcp: () => {
+    openOverlay('mcp-overlay');
+    mcpPanel.open(getCurrentWorkspaceName(), profiles, activeProfileId);
+  },
   ai: () => { fillAISettings(); openOverlay('ai-overlay'); },
   'quick-replies': () => { renderQuickReplies(); openOverlay('quick-replies-overlay'); },
   update: () => { openOverlay('update-overlay'); ipcRenderer.send('check-for-updates'); ipcRenderer.send('get-update-state'); },
@@ -918,7 +923,8 @@ ipcRenderer.on('unlock-result', (_, result) => {
   if (result.ok) { 
     if (result.removed) { hasLockPassword = false; alert('Đã gỡ mật khẩu khóa ứng dụng thành công!'); }
     else hasLockPassword = true; 
-    hideLockOverlay(); 
+    hideLockOverlay();
+    if (activeProfileId) switchProfile(activeProfileId);
   } else alert(result.message || 'Sai mật khẩu.'); 
 });
 ipcRenderer.on('update-profile-badge', (_, { id, count }) => {

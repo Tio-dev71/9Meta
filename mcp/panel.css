@@ -1,0 +1,41 @@
+.tools-panel { max-height: calc(100vh - 32px); overflow-y: auto; }
+#mcp-launch { grid-column: 1 / -1; flex-direction: row; gap: 12px; min-height: 50px; padding: 7px 10px; }
+#mcp-launch strong, #mcp-launch > span { margin: 0; }
+#mcp-launch .tool-tile-icon { width: 30px; height: 30px; }
+#mcp-overlay { --accent: #98c5ff; font-size: 14px; line-height: 1.45; }
+body.light-mode #mcp-overlay { --accent: #2455af; --muted: #52637e; }
+#mcp-overlay [hidden] { display: none; }
+#mcp-overlay .panel-head { margin: 0 0 16px; }
+#mcp-overlay h4 { font-size: 16px; margin: 0; }
+#mcp-overlay p { color: var(--muted); font-size: 13px; margin: 6px 0 14px; overflow-wrap: anywhere; }
+#mcp-overlay #mcp-workspace { margin: 2px 0 0; }
+#mcp-overlay nav { display: flex; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+#mcp-overlay button { flex-shrink: 0; }
+#mcp-overlay nav button { flex: 1; cursor: pointer; padding: 10px 0; font: inherit; font-weight: 600; color: var(--muted); background: transparent; border: 0; border-bottom: 2px solid transparent; }
+#mcp-overlay nav button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+#mcp-overlay button:disabled { cursor: wait; opacity: .5; }
+#mcp-overlay label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0; }
+#mcp-overlay :is(.modal-input,.modal-select,.modal-textarea) { padding: 10px 12px; margin-top: 6px; border-radius: 11px; font-size: 14px; font-weight: normal; }
+#mcp-overlay .modal-textarea { min-height: 76px; display: block; }
+#mcp-overlay .mcp-permissions { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel-soft); border-radius: 14px; padding: 10px 12px; margin-bottom: 15px; }
+#mcp-overlay .mcp-permissions label { display: flex; align-items: center; gap: 7px; margin: 7px 0; font-weight: 450; }
+#mcp-overlay input[type=checkbox] { width: 16px; height: 16px; accent-color: #5084ed; }
+#mcp-overlay .mcp-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#mcp-overlay .mcp-actions input { flex: 1 1 200px; margin: 0; }
+#mcp-overlay .modal-btn { border-radius: 11px; padding: 10px 14px; }
+#mcp-overlay .mcp-note, #mcp-overlay pre { margin: 16px 0 6px; padding: 12px 14px; border-radius: 12px; background: var(--panel-soft); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 230px; user-select: text; }
+#mcp-overlay :is(pre,.mcp-note,#mcp-args) { font: 13px/1.55 ui-monospace, monospace; }
+#mcp-overlay details { margin-bottom: 14px; color: var(--accent); }
+#mcp-overlay summary { cursor: pointer; }
+#mcp-overlay footer, #mcp-log div { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; overflow-wrap: anywhere; }
+#mcp-log div { margin: 6px 0; padding: 8px 0; }
+#mcp-status, #mcp-info { color: var(--accent); font-size: 13px; }
+#mcp-status { flex-shrink: 0; }
+#mcp-overlay #mcp-info.error, body.light-mode #mcp-overlay .warn { color: var(--danger); }
+body.light-mode #mcp-overlay #mcp-info.error, body.light-mode #mcp-overlay .warn { color: #a02038; }
+@media (max-width: 580px) {
+  #mcp-overlay { padding: 12px; }
+  #mcp-overlay .panel-box { max-width: 100%; padding: 15px; }
+  #mcp-overlay .mcp-permissions { grid-template-columns: 1fr; }
+  #mcp-overlay .row { flex-wrap: wrap; }
+}

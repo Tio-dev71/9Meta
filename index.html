@@ -821,6 +821,7 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="mcp/panel.css">
 </head>
 
 <body class="dark-mode">
@@ -853,7 +854,7 @@
       <div class="tools-head">
         <div>
           <h3 class="tools-title">Bảng công cụ 9Meta</h3>
-          <p class="tools-subtitle">9 chức năng chính trong một launcher gọn gàng.</p>
+          <p class="tools-subtitle">Tài khoản, chăm sóc khách hàng và AI</p>
         </div>
         <button class="modal-btn cancel" id="tools-close">Đóng</button>
       </div>
@@ -903,6 +904,10 @@
         <button class="tool-tile" data-tool-action="dark-mode"><span class="tool-tile-icon"><svg viewBox="0 0 24 24">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
             </svg></span><strong>Giao diện</strong><span>Tối / sáng</span></button>
+        <button class="tool-tile" id="mcp-launch" data-tool-action="mcp">
+          <span class="tool-tile-icon"><svg viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v3"/></svg></span>
+          <strong>MCP &amp; Hermes</strong><span>Kết nối AI</span>
+        </button>
       </div>
       <div class="tools-mini-row" aria-label="Tiện ích nhanh">
         <button class="mini-tool" id="btn-shield" data-tool-action="shield" title="ZaDark Shield"><svg
@@ -1088,6 +1093,85 @@
     </div>
   </div>
 
+  <div id="mcp-overlay" class="overlay">
+    <section class="panel-box mid" role="dialog" aria-labelledby="mcp-title">
+      <div class="panel-head">
+        <div><h3 class="panel-title" id="mcp-title">MCP &amp; Hermes</h3><p id="mcp-workspace"></p></div>
+        <button class="modal-btn cancel" data-close="mcp-overlay">Đóng</button>
+      </div>
+      <nav aria-label="Kết nối AI">
+        <button data-mcp-tab="server" aria-pressed="true">Server</button>
+        <button data-mcp-tab="host" aria-pressed="false">Host</button>
+        <button data-mcp-tab="agent" aria-pressed="false">Hermes</button>
+        <button data-mcp-tab="history" aria-pressed="false">Nhật ký</button>
+      </nav>
+      <div data-mcp-page="server">
+        <div class="row"><h4>Cho phép AI đọc dữ liệu 9Meta</h4><span id="mcp-status"></span></div>
+        <p>Mỗi profile có một khóa riêng trên máy này. Khóa hết hạn khi khóa ứng dụng, đổi workspace hoặc thoát.</p>
+        <label>Profile được chia sẻ<select class="modal-select" id="mcp-profile"></select></label>
+        <div class="mcp-permissions">
+          <label><input type="checkbox" checked disabled> Tên và nền tảng của profile</label>
+          <label><input type="checkbox" id="mcp-crm"> CRM · tên, trạng thái và tag</label>
+          <label><input type="checkbox" id="mcp-campaigns"> Báo cáo chiến dịch</label>
+          <label><input type="checkbox" id="mcp-replies"> Tin mẫu của cả workspace</label>
+        </div>
+        <div class="mcp-actions">
+          <button class="modal-btn save" id="mcp-grant">Cấp quyền đọc</button>
+          <button class="modal-btn warn" id="mcp-revoke" hidden>Thu hồi</button>
+        </div>
+        <div id="mcp-shared" hidden>
+          <div class="mcp-note" id="mcp-url"></div>
+          <p>Cấu hình có khóa bí mật. Chỉ dán vào ứng dụng tin cậy. Dữ liệu có thể được gửi tới nhà cung cấp AI.</p>
+          <div class="mcp-actions">
+            <button class="modal-btn cancel" id="mcp-yaml">Sao chép cho Hermes</button>
+            <button class="modal-btn cancel" id="mcp-json">Sao chép JSON</button>
+            <button class="modal-btn cancel" id="mcp-test">Thử trong Host →</button>
+          </div>
+        </div>
+      </div>
+      <div data-mcp-page="host" hidden>
+        <h4>Dùng công cụ từ MCP Server</h4>
+        <div id="mcp-connect-form">
+          <p>Hỗ trợ Streamable HTTP qua HTTPS hoặc localhost. Chỉ kết nối máy chủ bạn tin tưởng.</p>
+          <label>Địa chỉ MCP<input class="modal-input" id="mcp-endpoint" placeholder="https://example.com/mcp"></label>
+          <label>Bearer token (nếu cần)<input class="modal-input" id="mcp-token" type="password" autocomplete="off"></label>
+          <button class="modal-btn save" id="mcp-connect">Kết nối</button>
+        </div>
+        <div id="mcp-connected" hidden>
+          <div class="row"><p id="mcp-remote"></p><button class="modal-btn cancel" id="mcp-disconnect">Ngắt kết nối</button></div>
+          <label>Công cụ<select class="modal-select" id="mcp-tool"></select></label>
+          <p id="mcp-description"></p>
+          <details><summary>Lược đồ tham số</summary><pre id="mcp-schema"></pre></details>
+          <div class="mcp-actions">
+            <input class="modal-input" id="mcp-question" maxlength="8000" aria-label="Yêu cầu cho AI" placeholder="Ví dụ: Tìm 5 khách hàng nóng">
+            <button class="modal-btn cancel" id="mcp-suggest" title="Dùng cấu hình AI Rewrite của workspace">AI điền tham số</button>
+          </div>
+          <label>Tham số JSON<textarea class="modal-textarea" id="mcp-args" spellcheck="false" maxlength="32000">{}</textarea></label>
+          <button class="modal-btn save" id="mcp-call">Xem lại và gọi</button>
+          <pre id="mcp-output" aria-live="polite" hidden></pre>
+          <button class="modal-btn cancel" id="mcp-summarize" hidden>Gửi kết quả cho AI tóm tắt</button>
+          <pre id="mcp-summary" aria-live="polite" hidden></pre>
+        </div>
+      </div>
+      <div data-mcp-page="agent" hidden>
+        <h4>Giao việc cho Hermes Agent</h4>
+        <p>Bật API Server của Hermes trên máy này. Để đọc dữ liệu 9Meta, thêm cấu hình từ thẻ Server vào <b>~/.hermes/config.yaml</b> rồi khởi động lại Gateway.</p>
+        <label>Hermes API<input class="modal-input" id="mcp-gateway" value="http://127.0.0.1:8642/v1/chat/completions"></label>
+        <label>API key của Gateway<input class="modal-input" id="mcp-gateway-key" type="password" autocomplete="off" placeholder="Chỉ dùng trong phiên này"></label>
+        <label>Tác vụ<textarea class="modal-textarea" id="mcp-prompt" maxlength="8000" placeholder="Thống kê khách hàng theo trạng thái trong 9Meta."></textarea></label>
+        <p>Chỉ gửi nội dung bạn nhập. Hermes có thể tự gọi các công cụ được cấp quyền riêng trong Gateway.</p>
+        <button class="modal-btn save" id="mcp-send">Gửi cho Hermes</button>
+        <pre id="mcp-answer" aria-live="polite" hidden></pre>
+      </div>
+      <div data-mcp-page="history" hidden>
+        <h4>Hoạt động trong phiên</h4>
+        <p>Giữ tối đa 50 sự kiện trong bộ nhớ. Không lưu khóa, tham số hay nội dung trả về.</p>
+        <div id="mcp-log"></div>
+      </div>
+      <footer><span id="mcp-info" role="status"></span><button class="modal-btn warn" id="mcp-stop">Ngắt tất cả</button></footer>
+    </section>
+  </div>
+
   <div id="ai-overlay" class="overlay">
     <div class="panel-box mid">
       <div class="panel-head">
@@ -1213,6 +1297,7 @@
 
 
   <script src="renderer.js"></script>
+  <script src="mcp/panel.js"></script>
 </body>
 
 </html>

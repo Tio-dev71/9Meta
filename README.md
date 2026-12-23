@@ -178,9 +178,24 @@ Ví dụ dùng AI để:
 
 ---
 
+### 14. MCP & Hermes
+
+9Meta có thể cung cấp công cụ chỉ đọc cho trợ lý AI (Server) và kết nối tới một máy chủ MCP khác (Host). Hai chiều hoạt động độc lập hoặc cùng lúc. Hermes Agent là tích hợp tùy chọn, chạy ở tiến trình riêng.
+
+**Thử ngay trên máy, không cần tài khoản AI**
+
+1. Mở **Bảng công cụ → MCP & Hermes → Server**.
+2. Chọn một profile, đánh dấu **CRM** rồi bấm **Cấp quyền đọc**.
+3. Bấm **Thử trong Host**. Chọn `9meta_get_crm_summary`, giữ tham số `{}`, bấm **Xem lại và gọi** rồi xác nhận.
+4. Kiểm tra các bộ đếm khách hàng. Dùng **Ngắt tất cả** để đóng cả hai chiều, thu hồi khóa và xóa nhật ký trong bộ nhớ.
+
+Xem [hướng dẫn cấu hình MCP và Hermes](MCP.md) để kết nối agent, phân quyền và xử lý lỗi.
+
 ## Cách sử dụng
 
 ### 1. Chạy ứng dụng ở môi trường dev
+
+Khuyến nghị Node.js 22 như môi trường CI. Có thể chạy `npm ci` để cài đúng phiên bản trong lockfile và `npm test` để kiểm thử MCP.
 
 Cài dependencies:
 

@@ -18,6 +18,7 @@ const {
   nativeImage,
   nativeTheme,
   dialog,
+  clipboard,
 } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
@@ -109,13 +110,13 @@ function saveWorkspaceData(id, data) { safeJsonWrite(getWorkspaceFile(id), norma
 function getWorkspaceState() {
   const index = loadWorkspaceIndex();
   const data = loadWorkspaceData(index.currentId);
-  if (!data.quickReplies.length && settings.quickReplies?.length) data.quickReplies = settings.quickReplies;
+  if (index.currentId === 'default' && !data.quickReplies.length && settings.quickReplies?.length) data.quickReplies = settings.quickReplies;
   return { ...index, data };
 }
 function persistWorkspaceState(data) {
   const index = loadWorkspaceIndex();
   saveWorkspaceData(index.currentId, data);
-  settings.quickReplies = normalizeWorkspaceData(data).quickReplies;
+  if (index.currentId === 'default') settings.quickReplies = normalizeWorkspaceData(data).quickReplies;
   saveSettings(settings);
   return getWorkspaceState();
 }
@@ -131,10 +132,53 @@ let unreadCount = 0;
 let browserViews = {};
 let activeProfileId = null;
 let proxyCredentials = {};
-let appLocked = false;
+let appLocked = !!settings.lockOnStartup;
 let downloads = [];
 let updateState = { status: 'idle', progress: 0, message: 'Sẵn sàng kiểm tra cập nhật.' };
 let isBrowserViewVisible = true;
+
+// Expose only the app shell to MCP IPC. Embedded chat pages have separate webContents.
+const shellURL = require('node:url').pathToFileURL(path.join(__dirname, 'index.html')).href;
+function trustedShell(event) {
+  return mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents &&
+    event.senderFrame === mainWindow.webContents.mainFrame && event.senderFrame.url === shellURL;
+}
+
+const mcp = require('./mcp/integration').integration({
+  snapshot() {
+    if (appLocked || isQuitting || !mainWindow || mainWindow.isDestroyed()) throw new Error('Ứng dụng đang khóa.');
+    const { currentId } = loadWorkspaceIndex();
+    return { workspaceId: currentId, data: loadWorkspaceData(currentId) };
+  },
+  async approve(message, detail) {
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'question', message, detail, buttons: ['Hủy', 'Cho phép'], defaultId: 0, cancelId: 0,
+    });
+    if (response !== 1 || appLocked) throw new Error('Đã hủy yêu cầu.');
+  },
+  copy: text => clipboard.writeText(text),
+  changed: () => sendToRenderer('mcp-changed'),
+});
+
+function resetMcp() {
+  mcp.reset();
+  sendToRenderer('mcp-reset');
+}
+
+ipcMain.handle('mcp', async (event, action, payload) => {
+  if (!trustedShell(event) || appLocked) return { error: 'Không được phép truy cập.' };
+  try {
+    return await mcp.run(action, payload);
+  } catch (error) {
+    // Avoid including remote response bodies, bearer tokens or URLs in diagnostics.
+    const message = String(error.message || '');
+    if (message === 'Đã hủy yêu cầu.') return { error: message };
+    if (error instanceof SyntaxError) return { error: 'JSON không hợp lệ. Kiểm tra lại tham số hoặc phản hồi AI.' };
+    if (error.code === 'ERR_INVALID_URL') return { error: 'Địa chỉ máy chủ không hợp lệ.' };
+    if (/^(Dùng |Phiên |Nhập |Profile |Hãy |Tham số |Cần |Lưu cấu hình |Token |Quyền |Danh sách |Phản hồi vượt |Không nhận được |API trả về )/.test(message)) return { error: message.slice(0, 160) };
+    return { error: 'Không thực hiện được yêu cầu. Kiểm tra địa chỉ, khóa, tham số và trạng thái máy chủ.' };
+  }
+});
 
 function createBadgeIcon(count) {
   const size = 18;
@@ -478,6 +522,11 @@ function createWindow() {
     });
   });
 
+  mainWindow.webContents.on('will-navigate', event => event.preventDefault());
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('render-process-gone', resetMcp);
+  mainWindow.webContents.on('did-start-loading', resetMcp);
+  mainWindow.on('closed', () => mcp.reset());
   mainWindow.loadFile('index.html');
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (app.isPackaged && (input.key === 'F12' || (input.control && input.shift && input.key === 'I'))) event.preventDefault();
@@ -582,11 +631,13 @@ function createWindow() {
   ipcMain.on('workspace-get-state', (event) => { event.returnValue = getWorkspaceState(); });
   ipcMain.on('workspace-save-data', (event, data) => {
     const state = persistWorkspaceState(data || {});
+    mcp.prune(state.data.profiles.map(profile => profile.id));
     broadcastQuickReplies(state.data.quickReplies);
     event.returnValue = state;
   });
   ipcMain.on('workspace-create', (event, name) => {
     const index = loadWorkspaceIndex();
+    resetMcp();
     const id = `ws_${Date.now()}`;
     index.workspaces.push({ id, name: String(name || 'Workspace mới').trim() || 'Workspace mới', createdAt: Date.now() });
     index.currentId = id;
@@ -597,6 +648,7 @@ function createWindow() {
   ipcMain.on('workspace-switch', (event, id) => {
     const index = loadWorkspaceIndex();
     if (index.workspaces.some(w => w.id === id)) {
+      resetMcp();
       index.currentId = id;
       safeJsonWrite(WORKSPACE_INDEX_PATH, index);
     }
@@ -969,7 +1021,7 @@ function createWindow() {
       return { ok: true, message: 'Đã gửi lệnh chèn/gửi vào Zalo.' };
     } catch (err) { return { ok: false, message: err.message || String(err) }; }
   });
-  ipcMain.on('renderer-ready', () => sendToRenderer('lock-state', { locked: settings.lockOnStartup || appLocked, hasPassword: !!settings.lockPasswordHash, zadarkShield: settings.zadarkShield }));
+  ipcMain.on('renderer-ready', () => sendToRenderer('lock-state', { locked: appLocked, hasPassword: !!settings.lockPasswordHash, zadarkShield: settings.zadarkShield }));
   ipcMain.on('check-for-updates', () => checkForUpdates(true));
   ipcMain.on('download-update', () => autoUpdater.downloadUpdate().catch(err => setUpdateState({ status: 'error', message: (err.message || err.toString()).split('\n')[0] })));
   ipcMain.on('install-update', () => { isQuitting = true; autoUpdater.quitAndInstall(); });
@@ -996,7 +1048,7 @@ function createWindow() {
   });
 }
 
-function lockApp() { appLocked = true; if (mainWindow) mainWindow.setBrowserView(null); sendToRenderer('lock-state', { locked: true, hasPassword: !!settings.lockPasswordHash, zadarkShield: settings.zadarkShield }); }
+function lockApp() { appLocked = true; resetMcp(); if (mainWindow) mainWindow.setBrowserView(null); sendToRenderer('lock-state', { locked: true, hasPassword: !!settings.lockPasswordHash, zadarkShield: settings.zadarkShield }); }
 function unlockApp(ok, removed = false) { if (ok) { appLocked = false; sendToRenderer('unlock-result', { ok: true, removed }); if (mainWindow && activeProfileId && browserViews[activeProfileId]) { mainWindow.setBrowserView(browserViews[activeProfileId]); updateBrowserViewBounds(); } } else sendToRenderer('unlock-result', { ok: false, message: 'Sai mật khẩu.' }); }
 
 function updateBadge(count) {
@@ -1029,6 +1081,6 @@ app.on('login', (event, webContents, details, authInfo, callback) => {
     if (proxyCredentials[hostPort]) { event.preventDefault(); callback(proxyCredentials[hostPort].username, proxyCredentials[hostPort].password); }
   }
 });
-app.on('before-quit', () => { isQuitting = true; if (mainWindow) { settings.windowBounds = mainWindow.getBounds(); saveSettings(settings); } });
+app.on('before-quit', () => { isQuitting = true; mcp.reset(); if (mainWindow) { settings.windowBounds = mainWindow.getBounds(); saveSettings(settings); } });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
