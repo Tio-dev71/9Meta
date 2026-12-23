@@ -1,5 +1,7 @@
 # 9Meta
 
+**Tiếng Việt** · [English](README.en.md)
+
 <p align="center">
   <img src="icon.png" width="72" height="72" alt="9Meta" />
 </p>
