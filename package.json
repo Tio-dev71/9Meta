@@ -55,9 +55,18 @@
       "shortcutName": "9Meta",
       "artifactName": "${productName}-Setup-${version}.${ext}"
     },
+    "extraResources": [
+      {
+        "from": ".",
+        "to": "legal",
+        "filter": ["LICENSE", "THIRD_PARTY_NOTICES.md", "PRIVACY.md", "TERMS.md", "DISCLAIMER.md", "SECURITY.md"]
+      }
+    ],
     "files": [
       "main.js",
-      "mcp/**/*",
+      "mcp/*.js",
+      "mcp/*.css",
+      "!mcp/* [0-9]*.*",
       "preload.js",
       "renderer.js",
       "index.html",

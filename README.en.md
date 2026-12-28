@@ -22,6 +22,24 @@
 
 The interface is in Vietnamese. This guide includes the Vietnamese button labels so you can follow along in the app.
 
+### Signing in to Zalo
+
+**You sign in directly on [Zalo Web](https://chat.zalo.me/) inside 9Meta.** Zalo authenticates your account and decides when to request verification again. 9Meta does not operate a separate Zalo login server or bypass Zalo’s authentication checks.
+
+9Meta opens the site in Electron/Chromium. Each profile has its own browser storage, including local cookies that keep the session active. You can switch between signed-in accounts. [MCP](MCP.md) operates independently of sign-in.
+
+9Meta also adds features such as using conversation names to fill in CRM records, blocking read receipts or typing indicators, and running messaging campaigns. See [main.js](main.js) and [preload.js](preload.js) for implementation details.
+
+> **Before signing in** · 9Meta is a third-party app. Successful sign-in does not imply Zalo’s approval. Review sections 4.5 and 4.7 of [Zalo’s terms](https://zalo.me/zalo/dieukhoan/) and each platform’s rules. Accounts may be restricted.
+>
+> [Terms](TERMS.md) · [Privacy](PRIVACY.md) · [Disclaimer](DISCLAIMER.md) · [Security reports](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+>
+> **Version note** · This README describes the `main` branch. Release [v1.9.0](https://github.com/Tio-dev71/9Meta/releases/tag/v1.9.0) predates the manual default for new campaigns, the confirmation prompts for Campaign and AI Rewrite, and the **Điều khoản, quyền riêng tư và giấy phép** entry in the system tray menu.
+
+### Credits
+
+The first version of **9Meta**, originally called **Dép Lào**, was built on [Messlỏ for Windows](https://github.com/nct88/MessengerMulti-Windows) by **[Nguyễn Công Trường (nct88)](https://github.com/nct88)**. Both the desktop app and the project website still use portions of Messlỏ’s code. Thank you, Trường, for sharing the source code that gave this project its start.
+
 <p align="center">
   <img src="preview.png" alt="9Meta desktop interface with the account sidebar and messaging workspace" width="100%" />
 </p>
@@ -76,7 +94,7 @@ Choose a sending mode based on how you want to select recipients.
 | Mode in the app | What it does |
 | --- | --- |
 | **Gửi ở Zalo account hiện tại** | Uses the active Zalo profile to find and message selected recipients. |
-| **Assist mode an toàn** | Records the queue and logs. You open each conversation and send the message yourself. |
+| **Assist – tự gửi thủ công** | Default for new campaigns. Records the queue and logs. You open each conversation and send the message yourself. |
 | **Gửi qua tất cả tài khoản Zalo** | Switches between Zalo profiles in the workspace and sends to the conversation already open in each profile. |
 
 > **Before using all accounts**, check the open conversation in every profile. This mode sends to those conversations without looking up a recipient by name or phone number.
@@ -89,7 +107,7 @@ Follow these steps to create a campaign.
 4. Click **Tạo campaign Zalo** (Create Zalo campaign). Click **Chọn** (Select) on the campaign you want to run.
 5. Review the recipients, then click **Chạy campaign chọn** (Run selected campaign). Use **Pause** or **Stop** as needed.
 
-9Meta varies the delay between sends and records the outcome of each attempt. Test with one or two accounts first. For example, use 5,000–15,000 ms between messages. Only contact people who expect your messages and follow the platform's rules.
+Confirm the mode and recipients before starting. Name matching may select the wrong person, especially with duplicate names. If the chat name cannot be verified, automatic lookup skips that conversation. Only message people who agreed to receive it and respect [Zalo’s terms](https://zalo.me/zalo/dieukhoan/). Pausing cannot recall a command already sent.
 
 ### 7. Quick replies
 
@@ -105,7 +123,7 @@ Use **AI Rewrite** to shorten a draft, soften its tone, or write a customer supp
 2. Paste the draft, choose a rewrite mode, and click **Chạy AI** (Run AI).
 3. Review the result, then click **Copy** or **Lưu thành quick reply** (Save as a quick reply).
 
-The configured AI provider receives the text you submit. Check that you have permission to share any customer information it contains.
+Verify the destination before approving each request. Use HTTPS or local loopback HTTP. Only **Lưu cấu hình** (Save settings) stores your API key in the unencrypted workspace file. The configured AI provider receives the text you submit. Check that you have permission to share any customer information it contains.
 
 ### 9. Read receipts and typing indicators
 
@@ -113,7 +131,7 @@ You can block read receipts and typing indicators separately. Support varies by 
 
 ### 10. Zalo Web prompts
 
-9Meta automatically grants certain file access permissions to supported sites, including Zalo Web. If Zalo still asks to access your downloads folder, review the request before clicking **Cho phép** (Allow). You can dismiss the Zalo PC download banner if it appears.
+9Meta may automatically grant browser permissions for files, clipboard, camera and microphone on supported sites, including Zalo Web. If Zalo still asks to access your downloads folder, review the request before clicking **Cho phép** (Allow). You can dismiss the Zalo PC download banner if it appears.
 
 ### 11. Downloads
 
@@ -177,10 +195,37 @@ Run the command for your target platform from the repository root. The build out
 - Model Context Protocol SDK and Zod
 - electron-builder and electron-updater
 
-## Author
+## 9Meta developer
 
 **Nguyễn Đình Thọ / Tiodev71** · [Telegram](https://t.me/tiodev71) · [Facebook](https://www.facebook.com/tiodev71/)
 
 ## License
 
-MIT
+9Meta is released under the MIT License. Code derived from [Messlỏ](https://github.com/nct88/MessengerMulti-Windows/blob/61d1f8e51d981131e5bc2b07f27a2ca6f06552de/package.json#L60-L61) is copyright © 2026 truong.it (Nguyễn Công Trường).
+
+<details>
+<summary>Full MIT License for code derived from Messlỏ</summary>
+
+MIT License
+
+Copyright (c) 2026 truong.it
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+</details>

@@ -47,7 +47,7 @@ let tempAvatarPath = null;
 let editingContactId = null;
 let selectedCampaignId = null;
 let currentChatSnapshot = null;
-let campaignTimers = {};
+const campaignRuns = new Map();
 let currentCampaignTargetSource = 'recent';
 const campaignTargetSelections = {
   crm: new Set(),
@@ -303,10 +303,11 @@ function renderDashboard() {
   ].map((item) => `<div class="metric-card"><div class="metric-label">${item.label}</div><div class="metric-value">${item.value}</div><div class="metric-foot">${item.foot}</div></div>`).join('');
   document.getElementById('dashboard-current-workspace').innerText = getCurrentWorkspaceName();
   document.getElementById('dashboard-workspace-summary').innerHTML = `Workspace <strong>${escapeHtml(getCurrentWorkspaceName())}</strong> đang chứa <strong>${profiles.length}</strong> profile, <strong>${contacts.length}</strong> contact và <strong>${quickReplies.length}</strong> quick replies.`;
-  const sentCount = campaigns.reduce((sum, c) => sum + ((c.logs || []).filter((log) => log.status === 'sent').length), 0);
-  const failCount = campaigns.reduce((sum, c) => sum + ((c.logs || []).filter((log) => log.status === 'failed').length), 0);
+  const sendLogs = campaigns.flatMap(c => c.mode === 'zalo_accounts' ? c.accountLogs || [] : c.mode === 'auto' ? c.logs || [] : []);
+  const sentCount = sendLogs.filter(log => log.status === 'sent').length;
+  const failCount = sendLogs.filter(log => log.status === 'failed').length;
   document.getElementById('dashboard-kpis').innerHTML = `
-    <span class="chip success">${sentCount} lượt gửi OK</span>
+    <span class="chip success">${sentCount} lệnh gửi</span>
     <span class="chip hot">${running} campaign chạy</span>
     <span class="chip danger">${failCount} lượt lỗi</span>
     <span class="chip">${events.filter((e) => e.type === 'ai_rewrite').length} AI rewrite</span>`;
@@ -330,6 +331,8 @@ function renderWorkspaces() {
     btn.onclick = () => {
       const id = btn.getAttribute('data-workspace');
       if (id === workspaceState.currentId) return;
+      pauseActiveCampaigns();
+      clearAIDraft();
       workspaceState = ipcRenderer.sendSync('workspace-switch', id);
       workspaceData = normalizeWorkspaceData(workspaceState.data);
       profiles = normalizeProfiles(workspaceData.profiles);
@@ -432,12 +435,15 @@ function renderCampaigns() {
     return;
   }
   list.innerHTML = campaigns.map((campaign) => {
-    const sent = (campaign.logs || []).filter((log) => log.status === 'sent').length;
-    const failed = (campaign.logs || []).filter((log) => log.status === 'failed').length;
-    const total = campaign.targets?.length || 0;
+    const multi = campaign.mode === 'zalo_accounts';
+    const logs = (multi ? campaign.accountLogs : campaign.logs) || [];
+    const sent = logs.filter(log => log.status === 'sent').length;
+    const failed = logs.filter(log => log.status === 'failed').length;
+    const total = (multi ? campaign.profileIds : campaign.targets)?.length || 0;
+    const label = multi || campaign.mode === 'auto' ? 'lệnh gửi' : 'lượt hỗ trợ';
     return `
       <div class="campaign-item" data-campaign="${campaign.id}">
-        <div class="row"><div><div class="title-sm">${escapeHtml(campaign.name)}</div><div class="muted">${sent}/${total} sent • ${failed} fail</div></div><span class="pill ${escapeHtml(campaign.status || 'draft')}">${escapeHtml(campaign.status || 'draft')}</span></div>
+        <div class="row"><div><div class="title-sm">${escapeHtml(campaign.name)}</div><div class="muted">${sent}/${total} ${label} • ${failed} lỗi</div></div><span class="pill ${escapeHtml(campaign.status || 'draft')}">${escapeHtml(campaign.status || 'draft')}</span></div>
         <div class="muted mt-12">${escapeHtml(campaign.message || '')}</div>
         <div class="row mt-12"><button class="modal-btn cancel" data-action="select">Chọn</button><button class="modal-btn cancel" data-action="pause">Pause</button><button class="modal-btn cancel" data-action="stop">Stop</button><button class="modal-btn warn" data-action="delete">Xóa</button></div>
       </div>`;
@@ -452,7 +458,7 @@ function renderCampaigns() {
 }
 function deleteCampaign(campaignId) {
   if (confirm('Bạn có chắc chắn muốn xóa campaign này?')) {
-    if (campaignTimers[campaignId]) clearTimeout(campaignTimers[campaignId]);
+    campaignRuns.delete(campaignId);
     workspaceData.campaigns = workspaceData.campaigns.filter((c) => c.id !== campaignId);
     if (selectedCampaignId === campaignId) selectedCampaignId = null;
     persistWorkspace();
@@ -549,58 +555,92 @@ async function runCampaign(campaignId) {
   const campaign = workspaceData.campaigns.find((entry) => entry.id === campaignId);
   if (!campaign) return alert('Không tìm thấy campaign.');
   if (campaign.platform && campaign.platform !== 'zalo') return alert('Campaign này không phải campaign Zalo.');
+  if (appLocked) return;
+  if (campaignRuns.has(campaignId)) return alert('Chiến dịch đang chạy.');
+  const multiple = campaign.mode === 'zalo_accounts';
+  const senders = getZaloProfiles().filter(p => multiple
+    ? campaign.profileIds?.includes(p.id) : p.id === campaign.profileId);
+  if (!senders.length) return alert('Không tìm thấy tài khoản Zalo của chiến dịch.');
+  const action = multiple
+    ? 'Gửi vào hội thoại đang mở của từng tài khoản, kể cả nhóm. Hãy kiểm tra từng tab trước khi chạy.'
+    : campaign.mode === 'auto'
+      ? 'Tự động tìm theo tên và gửi. Người trùng tên có thể nhận nhầm tin.'
+      : 'Assist chỉ ghi nhật ký. Bạn cần tự mở hội thoại và gửi.';
+  const recipients = (campaign.targets || []).map(t => t.name);
+  const preview = multiple ? '' : 'Người nhận (' + recipients.length + '): ' +
+    recipients.slice(0, 5).join(', ') + (recipients.length > 5 ? '…' : '');
+  if (!confirm([
+    'Chạy chiến dịch “' + campaign.name + '”?', action,
+    'Chỉ liên hệ người đồng ý nhận tin. Hãy tuân thủ điều khoản Zalo.',
+    'Tài khoản: ' + senders.map(p => p.name).join(', '), preview,
+    'Nội dung: ' + campaign.message,
+  ].filter(Boolean).join('\n\n'))) return;
+
+  // Pausing, stopping or switching workspaces invalidates outstanding delays.
+  const run = { cancelled: false };
+  campaignRuns.set(campaignId, run);
+  const workspaceId = workspaceState.currentId;
+  const current = () => campaignRuns.get(campaignId) === run && !run.cancelled && !appLocked;
+  const recordable = () => workspaceState.currentId === workspaceId && campaignRuns.get(campaignId) === run;
+  try {
+    await executeCampaign(campaign, current, recordable);
+  } finally {
+    if (campaignRuns.get(campaignId) === run) campaignRuns.delete(campaignId);
+  }
+}
+async function executeCampaign(campaign, current, recordable) {
+  const campaignId = campaign.id;
   campaign.status = 'running';
   persistWorkspace();
   renderCampaigns();
   trackEvent('zalo_campaign_started', { id: campaignId, mode: campaign.mode });
-  if (campaign.mode === 'zalo_accounts') return runZaloAccountsCampaign(campaignId);
+  if (campaign.mode === 'zalo_accounts') return runZaloAccountsCampaign(campaignId, current, recordable);
   for (const target of campaign.targets) {
     const latest = workspaceData.campaigns.find((entry) => entry.id === campaignId);
-    if (!latest || latest.status === 'stopped') break;
-    if (latest.status === 'paused') {
-      campaignTimers[campaignId] = setTimeout(() => runCampaign(campaignId), 1200);
-      return;
-    }
+    if (!current() || latest?.status !== 'running') return;
     const alreadySent = (latest.logs || []).find(l => l.targetId === target.id && l.status === 'sent');
     if (alreadySent) continue;
     
     await wait(randomBetween(latest.delayMin, latest.delayMax));
+    if (!current()) return;
     try {
       const result = latest.mode === 'auto'
         ? await ipcRenderer.invoke('zalo-switch-and-send', target.name, latest.message, { profileId: latest.profileId })
         : { ok: true, assisted: true, message: 'Assist mode: đã lưu log, bạn tự mở đúng hội thoại để gửi.' };
+      if (!recordable()) return;
       const refreshed = workspaceData.campaigns.find((entry) => entry.id === campaignId);
       refreshed.logs.push({ id: `${Date.now()}-${target.id}`, targetId: target.id, targetName: target.name, status: result.ok ? 'sent' : 'failed', detail: result.message || '', createdAt: Date.now() });
       persistWorkspace();
       trackEvent(result.ok ? 'zalo_campaign_sent' : 'zalo_campaign_failed', { campaignId, targetId: target.id });
       renderCampaigns();
     } catch (err) {
+      if (!recordable()) return;
       const refreshed = workspaceData.campaigns.find((entry) => entry.id === campaignId);
       refreshed.logs.push({ id: `${Date.now()}-${target.id}`, targetId: target.id, targetName: target.name, status: 'failed', detail: err.message || String(err), createdAt: Date.now() });
       persistWorkspace();
       trackEvent('zalo_campaign_failed', { campaignId, targetId: target.id });
     }
   }
+  if (!current()) return;
   updateCampaign(campaignId, { status: 'done' });
   trackEvent('zalo_campaign_done', { id: campaignId });
 }
-async function runZaloAccountsCampaign(campaignId) {
+async function runZaloAccountsCampaign(campaignId, current, recordable) {
   const campaign = workspaceData.campaigns.find((entry) => entry.id === campaignId);
   const zaloProfiles = getZaloProfiles().filter((profile) => (campaign.profileIds || []).includes(profile.id));
   if (!zaloProfiles.length) return updateCampaign(campaignId, { status: 'failed' });
   for (const profile of zaloProfiles) {
     const latest = workspaceData.campaigns.find((entry) => entry.id === campaignId);
-    if (!latest || latest.status === 'stopped') break;
-    if (latest.status === 'paused') {
-      campaignTimers[campaignId] = setTimeout(() => runZaloAccountsCampaign(campaignId), 1200);
-      return;
-    }
-    activeProfileId = profile.id;
+    if (!current() || latest?.status !== 'running') return;
+    if (campaign.accountLogs?.some(log => log.profileId === profile.id && log.status === 'sent')) continue;
     switchProfile(profile.id);
     await wait(1800);
+    if (!current()) return;
     await wait(randomBetween(latest.delayMin, latest.delayMax));
+    if (!current()) return;
     const message = latest.message.replace(/\{account\}/g, profile.name || 'Zalo');
     const result = await ipcRenderer.invoke('active-chat-send-text', message, { platform: 'zalo', profileId: profile.id });
+    if (!recordable()) return;
     const refreshed = workspaceData.campaigns.find((entry) => entry.id === campaignId);
     refreshed.accountLogs = refreshed.accountLogs || [];
     refreshed.accountLogs.push({ id: `${Date.now()}-${profile.id}`, profileId: profile.id, profileName: profile.name, status: result.ok ? 'sent' : 'failed', detail: result.message || '', createdAt: Date.now() });
@@ -608,12 +648,23 @@ async function runZaloAccountsCampaign(campaignId) {
     trackEvent(result.ok ? 'zalo_account_campaign_sent' : 'zalo_account_campaign_failed', { campaignId, profileId: profile.id });
     renderCampaigns();
   }
+  if (!current()) return;
   updateCampaign(campaignId, { status: 'done' });
   trackEvent('zalo_accounts_campaign_done', { id: campaignId });
 }
-function pauseCampaign(campaignId) { updateCampaign(campaignId, { status: 'paused' }); trackEvent('campaign_paused', { id: campaignId }); }
+function pauseActiveCampaigns() {
+  for (const [id, run] of campaignRuns) if (!run.cancelled) pauseCampaign(id);
+  selectedCampaignId = null;
+}
+function pauseCampaign(campaignId) {
+  const run = campaignRuns.get(campaignId);
+  if (run) run.cancelled = true;
+  updateCampaign(campaignId, { status: 'paused' });
+  trackEvent('campaign_paused', { id: campaignId });
+}
 function stopCampaign(campaignId) {
-  if (campaignTimers[campaignId]) clearTimeout(campaignTimers[campaignId]);
+  const run = campaignRuns.get(campaignId);
+  if (run) run.cancelled = true;
   updateCampaign(campaignId, { status: 'stopped' });
   trackEvent('campaign_stopped', { id: campaignId });
 }
@@ -690,35 +741,42 @@ function renderUpdate() {
   document.getElementById('update-install').style.display = updateState.status === 'downloaded' ? 'inline-flex' : 'none';
 }
 
+function clearAIDraft() {
+  document.getElementById('ai-input').value = '';
+  document.getElementById('ai-output').value = '';
+  document.getElementById('ai-status').innerText = 'Sẵn sàng';
+}
 function fillAISettings() {
-  document.getElementById('ai-endpoint').value = workspaceData.aiSettings.endpoint || localStorage.getItem('AI_ENDPOINT') || '';
-  document.getElementById('ai-api-key').value = workspaceData.aiSettings.apiKey || localStorage.getItem('AI_API_KEY') || '';
+  document.getElementById('ai-endpoint').value = workspaceData.aiSettings.endpoint || '';
+  document.getElementById('ai-api-key').value = workspaceData.aiSettings.apiKey || '';
   document.getElementById('ai-model').value = workspaceData.aiSettings.model || 'gpt-4o-mini';
 }
-function saveAISettings() {
-  workspaceData.aiSettings = {
+function readAISettings() {
+  return {
     endpoint: document.getElementById('ai-endpoint').value.trim(),
     apiKey: document.getElementById('ai-api-key').value.trim(),
     model: document.getElementById('ai-model').value.trim() || 'gpt-4o-mini',
   };
-  localStorage.setItem('AI_ENDPOINT', workspaceData.aiSettings.endpoint);
-  localStorage.setItem('AI_API_KEY', workspaceData.aiSettings.apiKey);
-  persistWorkspace();
-  trackEvent('ai_settings_saved', { endpoint: workspaceData.aiSettings.endpoint });
+}
+function saveAISettings() {
+  workspaceData.aiSettings = readAISettings();
+  // Older versions duplicated these values across workspaces.
+  localStorage.removeItem('AI_ENDPOINT');
+  localStorage.removeItem('AI_API_KEY');
+  trackEvent('ai_settings_saved');
   document.getElementById('ai-status').innerText = 'Đã lưu cấu hình';
 }
 async function runAIRewrite() {
-  saveAISettings();
+  const workspaceId = workspaceState.currentId;
   const text = document.getElementById('ai-input').value.trim();
   if (!text) return alert('Nhập nội dung cần rewrite trước.');
   document.getElementById('ai-status').innerText = 'Đang xử lý...';
   const result = await ipcRenderer.invoke('ai-rewrite', {
-    endpoint: workspaceData.aiSettings.endpoint,
-    apiKey: workspaceData.aiSettings.apiKey,
-    model: workspaceData.aiSettings.model,
+    ...readAISettings(),
     text,
     mode: document.getElementById('ai-mode').value,
   });
+  if (appLocked || workspaceId !== workspaceState.currentId) return;
   if (!result.ok) {
     document.getElementById('ai-status').innerText = result.message || 'Lỗi';
     return;
@@ -816,6 +874,8 @@ document.querySelectorAll('[data-tool-action]').forEach((el) => {
 document.getElementById('workspace-create-btn').onclick = () => {
   const input = document.getElementById('workspace-name-input');
   const name = input.value.trim() || 'Workspace mới';
+  pauseActiveCampaigns();
+  clearAIDraft();
   workspaceState = ipcRenderer.sendSync('workspace-create', name);
   workspaceData = normalizeWorkspaceData(workspaceState.data);
   profiles = normalizeProfiles(workspaceData.profiles);
@@ -870,6 +930,7 @@ document.getElementById('update-download').onclick = () => ipcRenderer.send('dow
 document.getElementById('update-install').onclick = () => ipcRenderer.send('install-update');
 
 function showLockOverlay(setupMode = false) {
+  pauseActiveCampaigns();
   appLocked = true;
   openOverlay('lock-overlay');
   document.getElementById('lock-password-confirm').style.display = setupMode ? 'block' : 'none';
@@ -964,6 +1025,9 @@ if (shieldButton) shieldButton.classList.toggle('active', !!settings.zadarkShiel
 
 
 
+if (!workspaceData.profiles.length && !settings.lockOnStartup) {
+  alert(document.getElementById('profile-notice').textContent);
+}
 migrateLegacyProfiles();
 renderAll();
 if (activeProfileId) switchProfile(activeProfileId);

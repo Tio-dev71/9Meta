@@ -441,6 +441,16 @@
       }
     }
 
+    .policy-note {
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      border-left: 3px solid #729bfa;
+      background: rgba(114, 155, 250, .10);
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
     .modal-box,
     .panel-box {
       width: 520px;
@@ -1046,10 +1056,7 @@
       <div class="grid-2">
         <div class="card">
           <h4 class="section-title mb-12">Tạo chiến dịch Zalo</h4>
-          <div class="chip-row mb-12">
-            <span class="chip success">Chỉ áp dụng Zalo</span>
-            <span class="chip hot">Gửi qua nhiều tài khoản Zalo</span>
-          </div>
+          <p class="policy-note">Chỉ liên hệ người đồng ý nhận tin. Zalo có thể hạn chế tài khoản khi dùng công cụ bên thứ ba hoặc gửi spam. Assist để bạn tự kiểm tra và gửi.</p>
           <input id="campaign-name" class="modal-input" placeholder="Tên chiến dịch Zalo">
           <textarea id="campaign-message" class="modal-textarea"
             placeholder="Nội dung tin nhắn gửi hàng loạt trên Zalo"></textarea>
@@ -1063,8 +1070,8 @@
             <input id="campaign-batch-size" class="modal-input" type="number" min="1" value="20"
               placeholder="Giới hạn target/contact">
             <select id="campaign-mode" class="modal-select">
+              <option value="assist" selected>Assist – tự gửi thủ công</option>
               <option value="auto">Gửi ở Zalo account hiện tại</option>
-              <option value="assist">Assist mode an toàn</option>
               <option value="zalo_accounts">Gửi qua tất cả tài khoản Zalo</option>
             </select>
           </div>
@@ -1107,7 +1114,7 @@
       </nav>
       <div data-mcp-page="server">
         <div class="row"><h4>Cho phép AI đọc dữ liệu 9Meta</h4><span id="mcp-status"></span></div>
-        <p>Mỗi profile có một khóa riêng trên máy này. Khóa hết hạn khi khóa ứng dụng, đổi workspace hoặc thoát.</p>
+        <p>Chỉ cấp quyền cần thiết. Agent có thể chuyển dữ liệu đến dịch vụ AI. Khóa riêng của từng profile hết hạn khi khóa ứng dụng, đổi workspace hoặc thoát.</p>
         <label>Profile được chia sẻ<select class="modal-select" id="mcp-profile"></select></label>
         <div class="mcp-permissions">
           <label><input type="checkbox" checked disabled> Tên và nền tảng của profile</label>
@@ -1159,7 +1166,7 @@
         <label>Hermes API<input class="modal-input" id="mcp-gateway" value="http://127.0.0.1:8642/v1/chat/completions"></label>
         <label>API key của Gateway<input class="modal-input" id="mcp-gateway-key" type="password" autocomplete="off" placeholder="Chỉ dùng trong phiên này"></label>
         <label>Tác vụ<textarea class="modal-textarea" id="mcp-prompt" maxlength="8000" placeholder="Thống kê khách hàng theo trạng thái trong 9Meta."></textarea></label>
-        <p>Chỉ gửi nội dung bạn nhập. Hermes có thể tự gọi các công cụ được cấp quyền riêng trong Gateway.</p>
+        <p>Hermes có thể chuyển yêu cầu tới nhà cung cấp AI và gọi công cụ riêng. Hãy ẩn thông tin nhạy cảm trước khi gửi.</p>
         <button class="modal-btn save" id="mcp-send">Gửi cho Hermes</button>
         <pre id="mcp-answer" aria-live="polite" hidden></pre>
       </div>
@@ -1178,10 +1185,11 @@
         <h3 class="panel-title">🤖 AI quick reply / rewrite</h3><button class="modal-btn cancel"
           data-close="ai-overlay">Đóng</button>
       </div>
+      <p class="policy-note">AI nhận bản nháp khi bạn xác nhận. Hãy ẩn dữ liệu riêng tư. Chỉ bấm Lưu cấu hình nếu bạn muốn lưu khóa API vào tệp workspace chưa mã hóa.</p>
       <div class="grid-2">
         <div>
           <input id="ai-endpoint" class="modal-input" placeholder="AI endpoint (OpenAI compatible)">
-          <input id="ai-api-key" class="modal-input" placeholder="API key">
+          <input id="ai-api-key" type="password" autocomplete="off" class="modal-input" placeholder="API key">
           <input id="ai-model" class="modal-input" placeholder="Model" value="gpt-4o-mini">
           <select id="ai-mode" class="modal-select">
             <option value="viết lại lịch sự">Viết lại lịch sự</option>
@@ -1245,6 +1253,7 @@
           đại diện<br>(Tùy chọn)</div>
         <input type="file" id="avatar-input" accept="image/*" style="display:none;">
       </div>
+      <p class="policy-note" id="profile-notice">9Meta là ứng dụng độc lập. Chỉ đăng nhập tài khoản bạn được phép quản lý. Hãy kiểm tra điều khoản nền tảng trước khi dùng ứng dụng bên thứ ba. Tài khoản có thể bị hạn chế.</p>
       <input type="text" id="profile-name-input" class="modal-input" placeholder="Tên hiển thị (để trống = tự lấy)">
       <input type="text" id="profile-proxy-input" class="modal-input"
         placeholder="Proxy: ip:port hoặc ip:port:user:pass">

@@ -21,6 +21,24 @@
 
 **9Meta** là ứng dụng quản lý nhiều tài khoản chat trên desktop, được xây dựng bằng Electron/Chromium. Ứng dụng tập trung vào năng suất cho người dùng nhiều tài khoản: tách dữ liệu từng profile, quản lý CRM mini, gửi campaign Zalo, quick replies, AI rewrite, dashboard và các công cụ tiện ích khi chăm sóc khách hàng.
 
+### Đăng nhập Zalo trong 9Meta
+
+**Bạn đăng nhập trực tiếp trên [Zalo Web](https://chat.zalo.me/) trong cửa sổ 9Meta.** Zalo xác thực tài khoản và quyết định khi nào cần xác minh lại. 9Meta không có máy chủ đăng nhập Zalo riêng và không bỏ qua bước xác thực của Zalo.
+
+9Meta mở trang web bằng Electron/Chromium, dùng một vùng lưu trữ riêng cho từng hồ sơ và lưu cookie trên máy để duy trì phiên. Bạn có thể chuyển giữa các tài khoản đã đăng nhập. [MCP](MCP.md) hoạt động độc lập với quá trình đăng nhập.
+
+9Meta còn có các tính năng riêng như lấy tên cuộc trò chuyện để điền CRM, chặn trạng thái đã xem hoặc đang nhập và gửi tin theo chiến dịch. Bạn có thể xem cách triển khai trong [main.js](main.js) và [preload.js](preload.js).
+
+> **Trước khi đăng nhập** · 9Meta là ứng dụng bên thứ ba. Đăng nhập thành công không có nghĩa là Zalo đã chấp thuận ứng dụng. Hãy xem mục 4.5 và 4.7 trong [Điều khoản sử dụng Zalo](https://zalo.me/zalo/dieukhoan/) và quy định của từng nền tảng. Tài khoản có thể bị hạn chế.
+>
+> [Điều khoản](TERMS.md) · [Quyền riêng tư](PRIVACY.md) · [Giới hạn trách nhiệm](DISCLAIMER.md) · [Báo lỗi bảo mật](SECURITY.md) · [Giấy phép MIT](LICENSE) · [Ghi công và giấy phép bên thứ ba](THIRD_PARTY_NOTICES.md)
+>
+> **Phiên bản** · README mô tả nhánh `main`. Bản [v1.9.0](https://github.com/Tio-dev71/9Meta/releases/tag/v1.9.0) chưa có mặc định gửi thủ công cho Campaign mới, bước xác nhận trước khi chạy Campaign và AI Rewrite, hay mục **Điều khoản, quyền riêng tư và giấy phép** trong menu khay hệ thống.
+
+### Ghi công
+
+Phiên bản đầu tiên của **9Meta**, khi đó mang tên **Dép Lào**, được phát triển dựa trên [Messlỏ cho Windows](https://github.com/nct88/MessengerMulti-Windows) của **[Nguyễn Công Trường (nct88)](https://github.com/nct88)**. 9Meta vẫn sử dụng một số đoạn mã từ Messlỏ trong ứng dụng desktop và trang giới thiệu dự án. Cảm ơn anh Trường đã chia sẻ mã nguồn để dự án có được nền tảng ban đầu.
+
 <p align="center">
   <img src="preview.png" alt="9Meta Preview" style="max-width: 100%; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);"/>
 </p>
@@ -73,7 +91,7 @@ Dashboard hiển thị nhanh:
 - số quick replies
 - lịch sử downloads
 - activity/events gần đây
-- trạng thái campaign gửi thành công/thất bại
+- số lệnh gửi và lượt lỗi, không xác nhận người nhận đã nhận tin
 
 ### 5. CRM mini theo profile
 
@@ -103,9 +121,8 @@ Hỗ trợ các chế độ:
   - Gửi tin nhắn bằng profile Zalo đang active.
   - Phù hợp khi bạn chỉ dùng một tài khoản Zalo cho campaign.
 
-- **Assist mode an toàn**
-  - Không tự động thao tác gửi mạnh.
-  - Lưu queue/log để bạn tự kiểm soát quá trình gửi.
+- **Assist – tự gửi thủ công**
+  - Đây là lựa chọn mặc định cho chiến dịch mới. Ứng dụng ghi nhật ký để bạn tự kiểm tra và gửi từng tin.
 
 Campaign hỗ trợ:
 
@@ -146,13 +163,9 @@ Ví dụ dùng AI để:
 - Có tùy chọn chặn typing.
 - Hỗ trợ nhiều nền tảng tùy theo API/DOM thực tế.
 
-### 10. Tự xử lý popup Zalo
+### 10. Quyền truy cập của trang web
 
-9Meta tự động xử lý một số popup/banner hay xuất hiện trên Zalo Web:
-
-- tự ấn **Cho phép** khi Zalo hỏi quyền truy cập thư mục tải về
-- tự đóng banner **Sử dụng Zalo PC... Tải ngay**
-- chỉ áp dụng logic này cho Zalo
+9Meta có thể tự cấp một số quyền ở cấp trình duyệt cho trang web, gồm micro, camera, clipboard và truy cập tệp. Chỉ mở trang đáng tin cậy và kiểm tra các yêu cầu quyền của hệ điều hành. Xem [quyền riêng tư](PRIVACY.md).
 
 ### 11. Downloads manager
 
@@ -287,12 +300,12 @@ Nếu đang mở sẵn một hội thoại, có thể dùng nút lấy snapshot 
 7. Chọn mode gửi:
    - `Gửi qua tất cả tài khoản Zalo`
    - `Gửi ở Zalo account hiện tại`
-   - `Assist mode an toàn`
+   - `Assist – tự gửi thủ công`
 8. Bấm **Tạo campaign Zalo**.
 9. Chọn campaign vừa tạo.
-10. Bấm **Chạy campaign chọn**.
+10. Bấm **Chạy campaign chọn**. Đọc kỹ chế độ gửi, tài khoản, người nhận và nội dung trước khi xác nhận.
 
-> Khuyến nghị: nên test với 1-2 tài khoản trước, dùng delay cao như 5-15 giây để giảm rủi ro bị nền tảng hạn chế thao tác tự động.
+> Tìm theo tên có thể nhầm người trùng tên. Chế độ tự tìm sẽ bỏ qua nếu không xác nhận được tên hội thoại. Khi chưa chắc chắn, chọn Assist.
 
 ### Dùng Quick Replies
 
@@ -309,7 +322,7 @@ Nếu đang mở sẵn một hội thoại, có thể dùng nút lấy snapshot 
 4. Nhập model, ví dụ `gpt-4o-mini`.
 5. Nhập nội dung cần viết lại.
 6. Chọn mode rewrite.
-7. Bấm chạy AI.
+7. Bấm **Chạy AI**, kiểm tra nơi nhận và xác nhận gửi. Chỉ dùng HTTPS hoặc HTTP trên máy này. Bấm **Lưu cấu hình** nếu muốn lưu khóa chưa mã hóa vào workspace.
 8. Copy kết quả hoặc lưu thành quick reply.
 
 ### Khóa app
@@ -326,11 +339,9 @@ Lần đầu khóa app, bạn sẽ được yêu cầu tạo mật khẩu.
 
 ## Lưu ý an toàn khi dùng campaign
 
-- Không nên gửi quá nhanh.
-- Không nên gửi nội dung spam hoặc vi phạm chính sách nền tảng.
-- Nên dùng delay ngẫu nhiên đủ lớn.
-- Nên test bằng tài khoản phụ trước.
-- Với Zalo, nên mở sẵn hội thoại cần gửi nếu dùng mode auto hiện tại.
+- Chỉ liên hệ người đồng ý nhận tin. Tôn trọng yêu cầu ngừng liên hệ và [điều khoản Zalo](https://zalo.me/zalo/dieukhoan/).
+- Kiểm tra hội thoại đang mở ở từng tài khoản trước khi dùng chế độ nhiều tài khoản.
+- Nhật ký không xác nhận tin đã đến nơi. Tạm dừng hoặc dừng không thu hồi được lệnh gửi đã chuyển cho nền tảng.
 
 ---
 
@@ -346,7 +357,7 @@ Lần đầu khóa app, bạn sẽ được yêu cầu tạo mật khẩu.
 
 ---
 
-## Tác giả
+## Người phát triển 9Meta
 
 **Nguyễn Đình Thọ / Tiodev71**
 
@@ -355,6 +366,33 @@ Lần đầu khóa app, bạn sẽ được yêu cầu tạo mật khẩu.
 
 ---
 
-## License
+## Giấy phép
 
-MIT
+9Meta được phát hành theo giấy phép MIT. Phần mã kế thừa từ [Messlỏ](https://github.com/nct88/MessengerMulti-Windows/blob/61d1f8e51d981131e5bc2b07f27a2ca6f06552de/package.json#L60-L61) thuộc bản quyền © 2026 truong.it (Nguyễn Công Trường).
+
+<details>
+<summary>Toàn văn giấy phép MIT của phần mã kế thừa từ Messlỏ</summary>
+
+MIT License
+
+Copyright (c) 2026 truong.it
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+</details>

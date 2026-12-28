@@ -1,7 +1,8 @@
 // ============================================================
 //  Ứng dụng 9Meta Desktop
 //  Nhân: Chromium (Google Chrome)
-//  Tác giả: Nguyễn Đình Thọ
+//  9Meta: Nguyễn Đình Thọ
+//  Kế thừa một phần Messlỏ của Nguyễn Công Trường (xem THIRD_PARTY_NOTICES.md).
 // ============================================================
 
 const {
@@ -144,18 +145,20 @@ function trustedShell(event) {
     event.senderFrame === mainWindow.webContents.mainFrame && event.senderFrame.url === shellURL;
 }
 
+async function approveSharing(message, detail) {
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'question', message, detail, buttons: ['Hủy', 'Cho phép'], defaultId: 0, cancelId: 0,
+  });
+  if (response !== 1 || appLocked) throw new Error('Đã hủy yêu cầu.');
+}
+
 const mcp = require('./mcp/integration').integration({
   snapshot() {
     if (appLocked || isQuitting || !mainWindow || mainWindow.isDestroyed()) throw new Error('Ứng dụng đang khóa.');
     const { currentId } = loadWorkspaceIndex();
     return { workspaceId: currentId, data: loadWorkspaceData(currentId) };
   },
-  async approve(message, detail) {
-    const { response } = await dialog.showMessageBox(mainWindow, {
-      type: 'question', message, detail, buttons: ['Hủy', 'Cho phép'], defaultId: 0, cancelId: 0,
-    });
-    if (response !== 1 || appLocked) throw new Error('Đã hủy yêu cầu.');
-  },
+  approve: approveSharing,
   copy: text => clipboard.writeText(text),
   changed: () => sendToRenderer('mcp-changed'),
 });
@@ -238,6 +241,10 @@ function updateTrayMenu() {
       ]
     },
     { type: 'separator' },
+    { label: 'Điều khoản, quyền riêng tư và giấy phép', click: () => {
+      const folder = app.isPackaged ? path.join(process.resourcesPath, 'legal') : __dirname;
+      shell.showItemInFolder(path.join(folder, 'TERMS.md'));
+    } },
     { label: '⬇️ Kiểm tra cập nhật', click: () => checkForUpdates(true) },
     { type: 'separator' },
     { label: '❌ Thoát hoàn toàn', click: () => { isQuitting = true; app.quit(); } },
@@ -664,10 +671,19 @@ function createWindow() {
     broadcastQuickReplies(state.data.quickReplies);
   });
   ipcMain.handle('ai-rewrite', async (event, payload = {}) => {
+    if (!trustedShell(event) || appLocked) return { ok: false, message: 'Yêu cầu không hợp lệ.' };
     const { endpoint, apiKey, model, text, mode } = payload;
     if (!endpoint || !apiKey) return { ok: false, message: 'Chưa cấu hình AI endpoint/API key.' };
     try {
-      const res = await fetch(endpoint, {
+      const url = new URL(endpoint);
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+      if (url.username || url.password || !(url.protocol === 'https:' || (local && url.protocol === 'http:'))) {
+        return { ok: false, message: 'Dùng HTTPS hoặc HTTP trên máy này, không đặt thông tin đăng nhập trong URL.' };
+      }
+      await approveSharing('Gửi bản nháp cho AI?',
+        url.origin + '\nDịch vụ sẽ nhận nội dung, yêu cầu viết lại, tên mô hình và khóa API. Chỉ chia sẻ dữ liệu được phép. Hủy để chỉnh sửa hoặc ẩn thông tin cá nhân.');
+      const res = await fetch(url, {
+        redirect: 'error',
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
@@ -900,13 +916,12 @@ function createWindow() {
             var wantedName = normalizeText(${safeName});
             function isMatch(txt) {
               if (!txt || !wantedName) return false;
-              return txt === wantedName || txt.includes(wantedName) || (wantedName.includes(txt) && txt.length > 3);
+              return txt === wantedName;
             }
 
             var headerText = '';
             var input = findInput();
             
-            var headerPaths = [];
             if (input) {
               var headerSelectors = [
                 '.chat-info__header .title',
@@ -931,26 +946,13 @@ function createWindow() {
                 }
                 if (foundMatch) break;
               }
-
-              // Fallback to document title
-              if (!headerText && document.title && isMatch(normalizeText(document.title))) {
-                 headerText = wantedName;
-              }
             }
-
-            return { 
-              ok: !!input, 
-              headerText: headerText, 
-              matched: !!input, // Bypass strict matching, rely on accurate search click
-              debugHeader: headerText ? 'MATCHED HEADER' : 'NO HEADER MATCH (BYPASSED)',
-              debugWanted: wantedName
-            };
+            return { ok: !!input, matched: !!headerText };
           })();
         `);
         if (ready && ready.ok && ready.matched) break;
         if (attempt === 11) {
-          console.log('Zalo Campaign send failed. Target: ' + String(chatName) + ', Ready payload:', ready);
-          return { ok: false, message: `Đã click hội thoại nhưng chưa mở được ô chat cho: ${String(chatName).trim()}` };
+          return { ok: false, message: `Không xác nhận được tên hội thoại hoặc ô nhập. Đã bỏ qua: ${String(chatName).trim()}` };
         }
       }
 
